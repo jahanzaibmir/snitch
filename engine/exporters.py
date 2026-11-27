@@ -1,0 +1,175 @@
+"""
+Snitch Engine — report exporters.
+
+Turns the report dict produced by build_report() into the formats people
+actually need downstream: SARIF for GitHub code scanning, Markdown for a PR
+or issue, and CSV for a spreadsheet. Pure functions, no I/O, no FastAPI, so
+both the web API and the CLI share exactly one implementation.
+"""
+
+import csv
+import io
+import json
+
+SARIF_SCHEMA = (
+    "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master"
+    "/Schemata/sarif-schema-2.1.0.json"
+)
+
+# SARIF only has error/warning/note, so CRITICAL and HIGH both land on error.
+_SARIF_LEVEL = {"CRITICAL": "error", "HIGH": "error", "MEDIUM": "warning", "LOW": "note"}
+
+CSV_COLUMNS = [
+    "severity", "name", "category", "file", "line",
+    "entropy_score", "entropy_label", "likely_real",
+    "in_git_history", "in_comment", "commit_hash",
+    "redacted_value", "remediation",
+]
+
+
+def _sev(finding: dict) -> str:
+    return str(finding.get("severity") or "LOW").upper()
+
+
+def _rule_id(finding: dict) -> str:
+    return str(finding.get("pattern_id") or finding.get("name") or "secret")
+
+
+def to_sarif(report: dict, tool_version: str = "2.0.0") -> dict:
+    """SARIF 2.1.0 — uploadable to GitHub code scanning."""
+    findings = report.get("findings") or []
+
+    rules, seen = [], {}
+    for f in findings:
+        rid = _rule_id(f)
+        if rid in seen:
+            continue
+        seen[rid] = True
+        rules.append({
+            "id": rid,
+            "name": str(f.get("name") or rid),
+            "shortDescription": {"text": str(f.get("name") or rid)},
+            "fullDescription": {"text": str(f.get("remediation") or "Potential hardcoded credential.")},
+            "defaultConfiguration": {"level": _SARIF_LEVEL.get(_sev(f), "note")},
+            "properties": {"tags": ["security", str(f.get("category") or "secret")]},
+        })
+
+    results = []
+    for f in findings:
+        try:
+            line = max(1, int(f.get("line") or 1))
+        except (TypeError, ValueError):
+            line = 1
+        results.append({
+            "ruleId": _rule_id(f),
+            "level": _SARIF_LEVEL.get(_sev(f), "note"),
+            "message": {"text": f"{f.get('name') or 'Potential secret'} detected in {f.get('file')}"},
+            "locations": [{
+                "physicalLocation": {
+                    "artifactLocation": {"uri": str(f.get("file") or "").lstrip("/")},
+                    "region": {"startLine": line},
+                },
+            }],
+            "properties": {
+                "severity": _sev(f),
+                "entropy": (f.get("entropy") or {}).get("score"),
+                "inGitHistory": bool(f.get("in_git_history")),
+            },
+        })
+
+    return {
+        "$schema": SARIF_SCHEMA,
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {"driver": {
+                "name": "Snitch",
+                "version": tool_version,
+                "informationUri": "https://github.com/jahanzaibmir/snitch",
+                "rules": rules,
+            }},
+            "results": results,
+        }],
+    }
+
+
+def to_markdown(report: dict) -> str:
+    """Markdown summary, sized to paste straight into a PR or an issue."""
+    s = report.get("summary") or {}
+    findings = report.get("findings") or []
+    out: list[str] = []
+
+    out += ["# Snitch scan report", ""]
+    out += [f"**Source:** {report.get('source') or 'unknown'}  "]
+    out += [f"**Scanned:** {report.get('generated_at') or 'unknown'}  "]
+    out += [f"**Risk score:** {risk_score(s)} / 100", ""]
+    out += ["| Severity | Count |", "| --- | --- |"]
+    out += [f"| Critical | {s.get('critical', 0)} |",
+            f"| High | {s.get('high', 0)} |",
+            f"| Medium | {s.get('medium', 0)} |",
+            f"| Low | {s.get('low', 0)} |",
+            f"| **Total** | **{s.get('total', 0)}** |", ""]
+    out += ["## Findings", ""]
+
+    if not findings:
+        out += ["No secrets found.", ""]
+
+    for f in findings:
+        ent = f.get("entropy") or {}
+        score = ent.get("score")
+        score_txt = f"{float(score):.2f}" if isinstance(score, (int, float)) else "n/a"
+        real = "likely real" if ent.get("is_likely_real") else "likely a placeholder"
+        loc = f"{f.get('file')}" + (f":{f['line']}" if f.get("line") else "")
+
+        out += [f"### {_sev(f)} — {f.get('name') or _rule_id(f)}", ""]
+        out += [f"- **File:** `{loc}`"]
+        out += [f"- **Category:** {f.get('category') or 'n/a'}"]
+        out += [f"- **Entropy:** {score_txt} ({ent.get('label') or 'n/a'}), {real}"]
+        out += [f"- **Value:** `{f.get('redacted_value') or '***'}`"]
+        if f.get("in_git_history") and f.get("commit_hash"):
+            out += [f"- **In git history:** `{f['commit_hash']}`"]
+        if f.get("remediation"):
+            out += [f"- **Fix:** {f['remediation']}"]
+        out += [""]
+
+    out += ["---", "", "_Generated by Snitch._"]
+    return "\n".join(out)
+
+
+def to_csv(report: dict) -> str:
+    """CSV of the findings. Exports the redacted value, never the raw secret."""
+    buf = io.StringIO(newline="")
+    w = csv.writer(buf, quoting=csv.QUOTE_ALL, lineterminator="\r\n")
+    w.writerow(CSV_COLUMNS)
+
+    for f in report.get("findings") or []:
+        ent = f.get("entropy") or {}
+        w.writerow([_csv_cell(v) for v in (
+            _sev(f), f.get("name") or _rule_id(f), f.get("category"),
+            f.get("file"), f.get("line"), ent.get("score"), ent.get("label"),
+            "yes" if ent.get("is_likely_real") else "no",
+            "yes" if f.get("in_git_history") else "no",
+            "yes" if f.get("in_comment") else "no",
+            f.get("commit_hash"), f.get("redacted_value"), f.get("remediation"),
+        )])
+    return buf.getvalue()
+
+
+def _csv_cell(value) -> str:
+    """Neutralise spreadsheet formula injection in exported cells."""
+    if value is None:
+        return ""
+    text = str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+def risk_score(summary: dict) -> int:
+    """Weighted so one CRITICAL already reads as serious, and three max it out."""
+    if not summary.get("total"):
+        return 0
+    raw = (summary.get("critical", 0) * 40 + summary.get("high", 0) * 18
+           + summary.get("medium", 0) * 6 + summary.get("low", 0) * 2)
+    return max(1, min(100, round(raw)))
+
+
+def to_json(report: dict) -> str:
+    return json.dumps(report, indent=2, ensure_ascii=False)

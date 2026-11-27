@@ -20,13 +20,15 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 from engine import build_report, scan_directory, scan_line
+from engine.exporters import to_csv, to_markdown, to_sarif
 from engine.git_scanner import GIT_AVAILABLE, clone_repo, scan_git_history
+from engine.patterns import PATTERNS
 from engine.scanner import is_binary_file
 
 # ── Paths & config ───────────────────────────────────────────────────────────
@@ -108,6 +110,13 @@ def _load_report(scan_id: str) -> dict | None:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
+
+
+def _require_report(scan_id: str) -> dict:
+    report = _load_report(scan_id)
+    if report is None:
+        raise HTTPException(404, "Report not found.")
+    return report
 
 
 def _to_int(value) -> int:
@@ -390,9 +399,86 @@ async def download_report_json(scan_id: str):
                         filename=f"snitch-report-{scan_id}.json")
 
 
+@app.get("/api/report/{scan_id}/download/csv")
+async def download_report_csv(scan_id: str):
+    report = _require_report(scan_id)
+    return PlainTextResponse(
+        to_csv(report),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="snitch-{scan_id}.csv"'},
+    )
+
+
+@app.get("/api/report/{scan_id}/download/md")
+async def download_report_markdown(scan_id: str):
+    report = _require_report(scan_id)
+    return PlainTextResponse(
+        to_markdown(report),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="snitch-{scan_id}.md"'},
+    )
+
+
+@app.get("/api/report/{scan_id}/download/sarif")
+async def download_report_sarif(scan_id: str):
+    """SARIF 2.1.0, ready to upload to GitHub code scanning."""
+    report = _require_report(scan_id)
+    return JSONResponse(
+        to_sarif(report),
+        headers={"Content-Disposition": f'attachment; filename="snitch-{scan_id}.sarif"'},
+    )
+
+
+@app.get("/api/patterns")
+async def pattern_catalogue():
+    """What Snitch can detect. Drives the counters on the landing page."""
+    by_category: dict[str, int] = {}
+    by_severity: dict[str, int] = {}
+    for p in PATTERNS:
+        by_category[p["category"]] = by_category.get(p["category"], 0) + 1
+        by_severity[p["severity"]] = by_severity.get(p["severity"], 0) + 1
+    return {
+        "total": len(PATTERNS),
+        "categories": dict(sorted(by_category.items(), key=lambda kv: -kv[1])),
+        "severities": by_severity,
+        "patterns": [
+            {"id": p["id"], "name": p["name"],
+             "category": p["category"], "severity": p["severity"]}
+            for p in PATTERNS
+        ],
+    }
+
+
+@app.get("/api/reports")
+async def list_reports(limit: int = 50):
+    """Reports still on disk, newest first. Survives a server restart."""
+    limit = max(1, min(200, limit))
+    rows = []
+    for path in REPORTS_DIR.glob("*.json"):
+        if not SCAN_ID_RE.fullmatch(path.stem):
+            continue
+        report = _load_report(path.stem)
+        if report is None:
+            continue
+        summary = report.get("summary") or {}
+        rows.append({
+            "scan_id": path.stem,
+            "source": report.get("source"),
+            "generated_at": report.get("generated_at"),
+            "total": summary.get("total", 0),
+            "critical": summary.get("critical", 0),
+            "high": summary.get("high", 0),
+            "report_url": f"/report/{path.stem}",
+        })
+    rows.sort(key=lambda r: r.get("generated_at") or "", reverse=True)
+    return {"count": len(rows), "reports": rows[:limit]}
+
+
 @app.get("/api/health")
 async def health():
     with _LOCK:
         active = sum(1 for r in SCANS.values() if r["status"] in ("queued", "running"))
     return {"status": "ok", "version": app.version,
-            "git_support": GIT_AVAILABLE, "active_scans": active}
+            "git_support": GIT_AVAILABLE, "active_scans": active,
+            "patterns": len(PATTERNS),
+            "stored_reports": sum(1 for _ in REPORTS_DIR.glob("*.json"))}

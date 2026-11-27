@@ -5,14 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Snitch — Secret Leak Scanner</title>
   <meta name="description" content="Snitch scans repositories and code for accidentally committed API keys, passwords, tokens and private keys."/>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔍</text></svg>"/>
+  <meta name="color-scheme" content="dark"/>
+  <meta name="theme-color" content="#141312"/>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F5F2ED' stroke-width='2' stroke-linecap='round'><path d='M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2'/><circle cx='12' cy='12' r='2.5' fill='%23F5F2ED' stroke='none'/></svg>"/>
+
+  <script>document.documentElement.classList.add('js-reveal');</script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:wght@400;600&display=swap"/>
   <link rel="stylesheet" href="/static/css/main.css"/>
 </head>
 <body>
 
-<nav class="nav">
+<div class="scroll-progress" id="scroll-progress"></div>
+
+<nav class="nav" id="nav">
   <div class="nav-inner">
-    <span class="logo">Snitch<span class="logo-dot">.</span></span>
+    <a href="/" class="logo">
+      <svg class="logo-mark" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+        <circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/>
+      </svg>
+      Snitch
+    </a>
     <div class="nav-links">
       <a href="#how">How it works</a>
       <a href="#coverage">What we catch</a>
@@ -22,47 +38,81 @@
 
 <section class="hero">
   <div class="hero-inner">
-    <h1 class="hero-headline">Your code is<br/><span class="accent">leaking secrets.</span></h1>
-    <p class="hero-sub">Snitch scans your GitHub repos and code for accidentally committed API keys, passwords, and private keys before someone exploits them.</p>
+    <div class="eyebrow" data-reveal>
+      Built for developers. Catches what code review misses.
+    </div>
 
-    <div class="scan-card">
-      <div class="tab-row">
-        <button class="tab active" id="tab-url" onclick="switchTab('url')">GitHub or GitLab URL</button>
-        <button class="tab" id="tab-upload" onclick="switchTab('upload')">Upload a file</button>
+    <h1 class="hero-headline" data-reveal style="--i:1">
+      <span class="word" style="--w:0">Your</span>
+      <span class="word" style="--w:1">code</span>
+      <span class="word" style="--w:2">is</span><br/>
+      <span class="hero-accent"><span class="word" style="--w:3">leaking</span>
+      <span class="word" style="--w:4">secrets.</span></span>
+    </h1>
+
+    <p class="hero-sub" data-reveal style="--i:2">
+      Snitch reads every file and every commit in your repository, then tells you exactly
+      which keys got left behind before somebody else finds them.
+    </p>
+
+    <div class="scan-card" data-reveal style="--i:3">
+      <div class="tab-row" id="tab-row" data-tab="url" role="tablist">
+        <div class="tab-indicator" aria-hidden="true"></div>
+        <button class="tab active" id="tab-url" role="tab" aria-selected="true" aria-controls="panel-url" onclick="switchTab('url')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+            <path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 1 1 0 10h-2M8 12h8"/>
+          </svg>
+          Repository URL
+        </button>
+        <button class="tab" id="tab-upload" role="tab" aria-selected="false" aria-controls="panel-upload" onclick="switchTab('upload')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>
+          </svg>
+          Upload a file
+        </button>
       </div>
 
-      <div id="panel-url" class="panel active">
+      <div id="panel-url" class="panel active" role="tabpanel" aria-labelledby="tab-url">
         <div class="input-row">
-          <input type="text" id="repo-url" class="text-input"
-                 placeholder="https://github.com/username/repo"
-                 autocomplete="off" spellcheck="false"/>
-          <button class="btn-primary" onclick="startUrlScan()">Scan now</button>
+          <label for="repo-url" class="sr-only">Repository URL</label>
+          <div class="input-wrap">
+            <input type="text" id="repo-url" class="text-input"
+                   placeholder="github.com/username/repo"
+                   autocomplete="off" spellcheck="false"/>
+            <button class="paste-btn" onclick="pasteFromClipboard()" title="Paste from clipboard" aria-label="Paste from clipboard">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="8" height="4" x="8" y="2" rx="1"/>
+                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+              </svg>
+            </button>
+          </div>
+          <button class="btn-primary" onclick="startUrlScan()">
+            Scan
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+          </button>
         </div>
-        <p class="input-hint">Works with public repos. For private repos use the upload tab.</p>
+        <p class="input-hint" id="url-hint">Public GitHub and GitLab repositories. For private code, use the upload tab.</p>
       </div>
 
-      <div id="panel-upload" class="panel">
-        <div class="drop-zone" id="drop-zone"
+      <div id="panel-upload" class="panel" role="tabpanel" aria-labelledby="tab-upload">
+        <div class="drop-zone" id="drop-zone" tabindex="0" role="button"
+             aria-label="Choose a file to scan, or drop one here"
              onclick="document.getElementById('file-input').click()"
-             ondragover="handleDragOver(event)"
-             ondrop="handleDrop(event)"
-             ondragleave="handleDragLeave(event)">
-          <div class="drop-icon">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
-              <polyline points="17 8 12 3 7 8"/>
-              <line x1="12" y1="3" x2="12" y2="15"/>
-            </svg>
-          </div>
-          <p class="drop-text">Drop any file here or click to browse</p>
-          <p class="drop-hint">ZIP, .py, .js, .env, .txt and more — Max 50 MB</p>
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('file-input').click();}">
+          <svg class="drop-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>
+          </svg>
+          <p class="drop-text">Drop a file here, or click to browse</p>
+          <p class="drop-hint">ZIP, .py, .js, .env, .txt and more, up to 50 MB</p>
         </div>
-        <input type="file" id="file-input" style="display:none" onchange="handleFileSelect(event)"/>
+        <input type="file" id="file-input" class="hidden" onchange="handleFileSelect(event)"/>
         <div id="file-selected" class="file-selected hidden"></div>
         <button class="btn-primary btn-full" id="upload-btn" onclick="startUploadScan()" disabled>Scan this file</button>
       </div>
 
-      <div id="scan-error" class="scan-error hidden"></div>
+      <div id="scan-error" class="scan-error hidden" role="alert"></div>
     </div>
 
     <div id="recent-scans" class="recent-scans hidden">
@@ -73,26 +123,64 @@
   </div>
 </section>
 
-<section class="section" id="how">
+<section class="section section-alt" id="how">
   <div class="section-inner">
-    <h2 class="section-title">How it works</h2>
+    <div class="section-head" data-reveal>
+      <div class="section-kicker">How it works</div>
+      <h2 class="section-title">Three steps, no account, no setup.</h2>
+      <p class="section-lede">Point Snitch at your code and it does the rest, including the commits you thought you cleaned up.</p>
+    </div>
+
     <div class="steps">
-      <div class="step">
+      <div class="step" data-reveal data-spotlight style="--i:0">
         <div class="step-num">01</div>
-        <h3>Give us your repo</h3>
-        <p>Paste a GitHub or GitLab link, or upload any file or zipped folder. No account needed.</p>
+        <svg class="step-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 1 1 0 10h-2M8 12h8"/>
+        </svg>
+        <h3>Give it your repo</h3>
+        <p>Paste a GitHub or GitLab link, or upload a file or zipped folder. Nothing to install.</p>
       </div>
-      <div class="step-arrow">→</div>
-      <div class="step">
+
+      <div class="step" data-reveal data-spotlight style="--i:1">
         <div class="step-num">02</div>
-        <h3>We scan everything</h3>
-        <p>30+ patterns run across every file and every git commit, with smart filtering to cut false alarms.</p>
+        <svg class="step-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+          <circle cx="11" cy="11" r="3"/><path d="m15 15-1.9-1.9"/>
+        </svg>
+        <h3>It reads everything</h3>
+        <p>30+ patterns across every file and every commit diff, with entropy scoring to cut the false alarms.</p>
       </div>
-      <div class="step-arrow">→</div>
-      <div class="step">
+
+      <div class="step" data-reveal data-spotlight style="--i:2">
         <div class="step-num">03</div>
-        <h3>Get a clear report</h3>
-        <p>Each finding shows the exact file, the line number, how serious it is, and what to do about it.</p>
+        <svg class="step-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8M16 13H8M16 17H8"/>
+        </svg>
+        <h3>You get a real report</h3>
+        <p>Every finding with its file, line number, severity, and the exact steps to rotate it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-inner">
+    <div class="stat-strip">
+      <div class="strip-cell" data-reveal style="--i:0">
+        <span class="strip-num" data-stat="patterns" data-count="30">0</span>
+        <span class="strip-lbl">Detection patterns</span>
+      </div>
+      <div class="strip-cell" data-reveal style="--i:1">
+        <span class="strip-num" data-stat="categories" data-count="8">0</span>
+        <span class="strip-lbl">Provider categories</span>
+      </div>
+      <div class="strip-cell" data-reveal style="--i:2">
+        <span class="strip-num" data-stat="severities" data-count="4">0</span>
+        <span class="strip-lbl">Severity levels</span>
+      </div>
+      <div class="strip-cell" data-reveal style="--i:3">
+        <span class="strip-num" data-count="100" data-suffix="%">0</span>
+        <span class="strip-lbl">Of commit history</span>
       </div>
     </div>
   </div>
@@ -100,42 +188,102 @@
 
 <section class="section section-alt" id="coverage">
   <div class="section-inner">
-    <h2 class="section-title">What Snitch catches</h2>
+    <div class="section-head" data-reveal>
+      <div class="section-kicker">Coverage</div>
+      <h2 class="section-title">What Snitch catches.</h2>
+      <p class="section-lede">Known credential formats, plus anything with the statistical shape of a real secret.</p>
+    </div>
+
     <div class="coverage-grid">
-      <div class="coverage-item"><span class="cov-icon">☁</span>AWS, GCP and Azure keys</div>
-      <div class="coverage-item"><span class="cov-icon">🔗</span>GitHub and GitLab tokens</div>
-      <div class="coverage-item"><span class="cov-icon">💳</span>Stripe and PayPal secrets</div>
-      <div class="coverage-item"><span class="cov-icon">📱</span>Twilio, SendGrid and Mailgun</div>
-      <div class="coverage-item"><span class="cov-icon">🔑</span>RSA, EC and SSH private keys</div>
-      <div class="coverage-item"><span class="cov-icon">🗄</span>Database connection strings</div>
-      <div class="coverage-item"><span class="cov-icon">💬</span>Slack, Discord and Telegram</div>
-      <div class="coverage-item"><span class="cov-icon">🤖</span>OpenAI and Anthropic keys</div>
-      <div class="coverage-item"><span class="cov-icon">🔐</span>JWT tokens and OAuth secrets</div>
-      <div class="coverage-item"><span class="cov-icon">📜</span>PGP private key blocks</div>
-      <div class="coverage-item"><span class="cov-icon">🧬</span>HuggingFace tokens</div>
-      <div class="coverage-item"><span class="cov-icon">⚙</span>Any other high-entropy secrets</div>
+      <div class="coverage-item" data-reveal data-spotlight style="--i:0">
+        <svg class="cov-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+        AWS, GCP and Azure keys
+      </div>
+      <div class="coverage-item" data-reveal data-spotlight style="--i:1">
+        <svg class="cov-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+        GitHub and GitLab tokens
+      </div>
+      <div class="coverage-item" data-reveal data-spotlight style="--i:2">
+        <svg class="cov-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg>
+        Stripe and PayPal secrets
+      </div>
+      <div class="coverage-item" data-reveal data-spotlight style="--i:3">
+        <svg class="cov-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+        Twilio, SendGrid and Mailgun
+      </div>
+      <div class="coverage-item" data-reveal data-spotlight style="--i:4">
+        <svg class="cov-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg>
+        RSA, EC and SSH private keys
+      </div>
+      <div class="coverage-item" data-reveal data-spotlight style="--i:5">
+        <svg class="cov-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+        Database connection strings
+      </div>
+      <div class="coverage-item" data-reveal data-spotlight style="--i:6">
+        <svg class="cov-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+        Slack, Discord and Telegram
+      </div>
+      <div class="coverage-item" data-reveal data-spotlight style="--i:7">
+        <svg class="cov-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>
+        OpenAI and Anthropic keys
+      </div>
+      <div class="coverage-item" data-reveal data-spotlight style="--i:8">
+        <svg class="cov-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+        JWT tokens and OAuth secrets
+      </div>
+      <div class="coverage-item" data-reveal data-spotlight style="--i:9">
+        <svg class="cov-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><rect width="8" height="5" x="8" y="13" rx="1"/><path d="M10 13v-1.5a2 2 0 0 1 4 0V13"/></svg>
+        PGP private key blocks
+      </div>
+      <div class="coverage-item" data-reveal data-spotlight style="--i:10">
+        <svg class="cov-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+        HuggingFace tokens
+      </div>
+      <div class="coverage-item" data-reveal data-spotlight style="--i:11">
+        <svg class="cov-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>
+        Any other high-entropy secret
+      </div>
     </div>
   </div>
 </section>
 
 <footer class="footer">
   <div class="footer-inner">
-    <span class="logo">Snitch<span class="logo-dot">.</span></span>
-    <div class="footer-credit">
-      <p>Built for developers. Catches what code review misses.</p>
-      <p class="footer-author">Developed by Jahanzaib Ashraf Mir &nbsp;·&nbsp; Cybersecurity Engineer | Hacker | Developer</p>
-    </div>
+    <a href="/" class="logo">
+      <svg class="logo-mark" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+        <circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/>
+      </svg>
+      Snitch
+    </a>
+    <p class="footer-note">Scan before you push.</p>
   </div>
 </footer>
 
-<div id="scan-overlay" class="overlay hidden">
+<button class="to-top" id="to-top" onclick="scrollToTop()" aria-label="Back to top" title="Back to top">
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="m18 15-6-6-6 6"/>
+  </svg>
+</button>
+
+<div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false"></div>
+
+<div id="scan-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-live="polite" aria-label="Scan in progress">
   <div class="overlay-card">
-    <div class="overlay-logo">Snitch<span class="logo-dot">.</span></div>
+    <div class="overlay-logo">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+        <circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/>
+      </svg>
+      Snitch
+    </div>
     <div class="spinner"></div>
-    <div class="overlay-stage" id="overlay-stage">Starting scan...</div>
+    <div class="overlay-stage" id="overlay-stage">Starting scan…</div>
     <div class="overlay-msg hidden" id="overlay-msg"></div>
     <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
     <div class="overlay-pct" id="overlay-pct">0%</div>
+    <div class="overlay-elapsed" id="overlay-elapsed">0:00 elapsed</div>
+    <button class="overlay-cancel" id="overlay-cancel" onclick="cancelScan()">Stop waiting and browse</button>
   </div>
 </div>
 

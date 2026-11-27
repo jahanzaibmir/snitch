@@ -3,22 +3,83 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-  <title>Snitch  Scan Report</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔍</text></svg>"/>
+  <title>Snitch — Scan Report</title>
+  <meta name="color-scheme" content="dark"/>
+  <meta name="theme-color" content="#141312"/>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F5F2ED' stroke-width='2' stroke-linecap='round'><path d='M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2'/><circle cx='12' cy='12' r='2.5' fill='%23F5F2ED' stroke='none'/></svg>"/>
+
+  <script>document.documentElement.classList.add('js-reveal');</script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:wght@400;600&display=swap"/>
   <link rel="stylesheet" href="/static/css/main.css"/>
   <link rel="stylesheet" href="/static/css/report.css"/>
 </head>
 <body class="report-body">
 
-  <nav class="nav">
+  <div class="scroll-progress" id="scroll-progress"></div>
+
+  <nav class="nav" id="nav">
     <div class="nav-inner">
-      <a href="/" class="logo">Snitch<span class="logo-dot">.</span></a>
+      <a href="/" class="logo">
+        <svg class="logo-mark" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+          <circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/>
+        </svg>
+        Snitch
+      </a>
+
       <div class="nav-links nav-actions">
         <span class="report-id-badge" id="report-id-badge">Loading…</span>
-        <button class="btn-outline" onclick="copyLink(this)">Copy link</button>
-        <button class="btn-outline" onclick="exportCSV()">Export CSV</button>
-        <button class="btn-outline" onclick="downloadJSON()">Export JSON</button>
-        <button class="btn-outline" onclick="window.print()">Print</button>
+
+        <button class="btn-outline" onclick="copyLink(this)" title="Copy a link to this report">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 1 1 0 10h-2M8 12h8"/>
+          </svg>
+          <span>Copy link</span>
+        </button>
+
+        <div class="menu-wrap">
+          <button class="btn-outline" id="export-btn" onclick="toggleExportMenu(event)"
+                  aria-haspopup="true" aria-expanded="false" title="Export this report">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>
+            </svg>
+            <span>Export</span>
+          </button>
+          <div class="menu hidden" id="export-menu" role="menu">
+            <button role="menuitem" onclick="exportCSV()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+              CSV spreadsheet
+            </button>
+            <button role="menuitem" onclick="downloadJSON()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/></svg>
+              Raw JSON
+            </button>
+            <button role="menuitem" onclick="exportMarkdown()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 15V9l3 3 3-3v6M17 9v6M14.5 12.5 17 15l2.5-2.5"/></svg>
+              Markdown summary
+            </button>
+            <button role="menuitem" onclick="exportSARIF()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
+              SARIF for code scanning
+            </button>
+            <div class="menu-sep"></div>
+            <button role="menuitem" onclick="window.print()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>
+              Print
+            </button>
+          </div>
+        </div>
+
+        <button class="btn-outline" onclick="openShortcuts()" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="20" height="14" x="2" y="5" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 13h10"/>
+          </svg>
+          <span>Keys</span>
+        </button>
+
         <a href="/" class="btn-primary">New scan</a>
       </div>
     </div>
@@ -32,10 +93,14 @@
   </div>
 
   <div id="error-state" class="report-error hidden">
-    <div class="err-icon">!</div>
+    <div class="err-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>
+      </svg>
+    </div>
     <h2 id="error-title">Something went wrong</h2>
     <p id="error-detail"></p>
-    <a href="/" class="btn-primary">← Back to home</a>
+    <a href="/" class="btn-primary">Back to home</a>
   </div>
 
   <div id="report-content" class="hidden">
@@ -50,10 +115,10 @@
         </div>
         <div class="severity-scoreboard">
           <div class="score-cell risk"><span class="score-num" id="risk-score">0</span><span class="score-lbl">Risk / 100</span></div>
-          <div class="score-cell critical"><span class="score-num" id="cnt-critical">0</span><span class="score-lbl">Critical</span></div>
-          <div class="score-cell high"><span class="score-num" id="cnt-high">0</span><span class="score-lbl">High</span></div>
-          <div class="score-cell medium"><span class="score-num" id="cnt-medium">0</span><span class="score-lbl">Medium</span></div>
-          <div class="score-cell low"><span class="score-num" id="cnt-low">0</span><span class="score-lbl">Low</span></div>
+          <div class="score-cell critical" onclick="jumpToSeverity('CRITICAL')"><span class="score-num" id="cnt-critical">0</span><span class="score-lbl">Critical</span></div>
+          <div class="score-cell high" onclick="jumpToSeverity('HIGH')"><span class="score-num" id="cnt-high">0</span><span class="score-lbl">High</span></div>
+          <div class="score-cell medium" onclick="jumpToSeverity('MEDIUM')"><span class="score-num" id="cnt-medium">0</span><span class="score-lbl">Medium</span></div>
+          <div class="score-cell low" onclick="jumpToSeverity('LOW')"><span class="score-num" id="cnt-low">0</span><span class="score-lbl">Low</span></div>
           <div class="score-cell total"><span class="score-num" id="cnt-total">0</span><span class="score-lbl">Total</span></div>
         </div>
       </div>
@@ -96,6 +161,7 @@
               <button class="filter-btn" data-sev="MEDIUM" onclick="setFilter('MEDIUM', this)">Medium <span class="filter-count"></span></button>
               <button class="filter-btn" data-sev="LOW" onclick="setFilter('LOW', this)">Low <span class="filter-count"></span></button>
 
+              <label for="sort-select" class="sr-only">Sort findings</label>
               <select id="sort-select" class="sort-select" onchange="setSort(this.value)">
                 <option value="severity">Sort: Severity</option>
                 <option value="file">Sort: File path</option>
@@ -104,22 +170,30 @@
               </select>
 
               <button class="mini-btn" onclick="expandAll(true)">Expand all</button>
-              <button class="mini-btn" onclick="expandAll(false)">Collapse all</button>
+              <button class="mini-btn" onclick="expandAll(false)">Collapse</button>
+              <button class="mini-btn" id="show-dismissed" onclick="toggleDismissed()">Show dismissed</button>
+              <button class="mini-btn" id="mask-btn" onclick="toggleMask()" title="Blur secret values, useful when sharing your screen">Blur values</button>
 
+              <label for="search-input" class="sr-only">Search findings</label>
               <input type="text" id="search-input" class="filter-search"
-                     placeholder="Search file or type…  ( / )" oninput="applyFilters()"/>
+                     placeholder="Search file or type…"
+                     autocomplete="off" spellcheck="false" oninput="applyFilters()"/>
             </div>
           </div>
 
           <div id="no-findings" class="no-findings hidden">
-            <div class="no-findings-icon">✓</div>
+            <div class="no-findings-icon">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+            </div>
             <h2>No secrets found</h2>
             <p>Snitch went through every file and found nothing that looks like a leaked credential. Keep it that way.</p>
           </div>
 
           <div id="no-matches" class="no-findings compact hidden">
             <h2>No matching findings</h2>
-            <p>Nothing matches your current filters. Try clearing the search or picking another severity.</p>
+            <p>Nothing matches your current filters. Try clearing the search, or pick another severity.</p>
           </div>
 
           <div id="findings-list" class="findings-list"></div>
@@ -129,12 +203,30 @@
     </div>
   </div>
 
-  <script>
-    window.SCAN_ID = {{ scan_id|tojson }};
-    function downloadJSON() {
-      window.open('/api/report/' + SCAN_ID + '/download/json', '_blank');
-    }
-  </script>
+  <button class="to-top" id="to-top" onclick="scrollToTop()" aria-label="Back to top" title="Back to top">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m18 15-6-6-6 6"/>
+    </svg>
+  </button>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false"></div>
+  <div class="sr-only" id="live-region" aria-live="polite" aria-atomic="true"></div>
+
+  <div class="dialog-backdrop hidden" id="shortcuts" onclick="if(event.target===this)closeShortcuts()">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="sc-title">
+      <h2 id="sc-title">Keyboard shortcuts</h2>
+      <div class="key-row"><span>Focus search</span><kbd>/</kbd></div>
+      <div class="key-row"><span>Expand every finding</span><kbd>E</kbd></div>
+      <div class="key-row"><span>Collapse every finding</span><kbd>C</kbd></div>
+      <div class="key-row"><span>Filter by severity</span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>0</kbd></div>
+      <div class="key-row"><span>Copy link to report</span><kbd>Y</kbd></div>
+      <div class="key-row"><span>Show this dialog</span><kbd>?</kbd></div>
+      <div class="key-row"><span>Clear search or close</span><kbd>Esc</kbd></div>
+      <button class="btn-primary dialog-close" onclick="closeShortcuts()">Got it</button>
+    </div>
+  </div>
+
+  <script>window.SCAN_ID = {{ scan_id|tojson }};</script>
   <script src="/static/js/report.js"></script>
 </body>
 </html>
