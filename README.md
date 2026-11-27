@@ -54,51 +54,6 @@ Then open http://localhost:8000.
 
 ---
 
-## Command line
-
-The same engine runs from the terminal, with no server involved.
-
-```bash
-python cli.py scan .                      # scan the current directory
-python cli.py scan . --git-history        # also walk commit history
-python cli.py scan . --format sarif -o snitch.sarif
-python cli.py patterns                    # list every detection pattern
-```
-
-| Flag | What it does |
-|------|--------------|
-| `--format` | `text`, `json`, `sarif`, `md`, `csv` |
-| `--output` / `-o` | Write to a file instead of stdout |
-| `--fail-on LEVEL` | Exit non-zero at `critical`, `high`, `medium` or `low` |
-| `--git-history` | Also scan commit diffs for removed secrets |
-| `--all` | List every finding, not just the first 40 |
-| `--quiet` / `-q` | Suppress progress output |
-
-Exit codes: `0` clean or below the threshold, `1` findings at or above `--fail-on`, `2` the scan could not run. That makes it usable as a CI gate:
-
-```yaml
-- name: Scan for secrets
-  run: python cli.py scan . --fail-on high --quiet
-```
-
----
-
-## API
-
-| Endpoint | Purpose |
-|----------|---------|
-| `POST /api/scan/url` | Start a scan from a repository URL |
-| `POST /api/scan/upload` | Start a scan from an uploaded file or ZIP |
-| `GET /api/status/{id}` | Live progress for a running scan |
-| `GET /api/report/{id}` | The finished report as JSON |
-| `GET /api/report/{id}/download/{json\|csv\|md\|sarif}` | Export in a given format |
-| `GET /api/patterns` | The detection catalogue |
-| `GET /api/reports` | Reports still stored on disk |
-| `GET /api/health` | Health and capability check |
-
-SARIF output uploads directly to GitHub code scanning.
-
----
 
 ## How to contribute
 Contributions are welcome! Fork the repository, create a branch, make your changes, and open a Pull Request.
